@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Lorenz Attractor - Modern Fonts | Foldable Panel | Three.js</title>
+    <!-- Google Fonts: Inter + JetBrains Mono for a clean, modern look -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- MathJax for LaTeX rendering -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                processEscapes: true
+            },
+            options: {
+                ignoreHtmlClass: 'tex-ignore',
+                processHtmlClass: 'tex-process'
+            }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" id="MathJax-script" async></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Inter', 'Segoe UI', 'Times New Roman', sans-serif;
+        }
+        
+        /* Info panel - always visible */
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 16px 24px;
+            color: white;
+            z-index: 10;
+            border-left: 4px solid #ff3366;
+            pointer-events: none;
+            box-shadow: 0 4px 25px rgba(0,0,0,0.6);
+            font-size: 14px;
+            max-width: 380px;
+            transition: 0.3s ease;
+            font-family: 'Inter', sans-serif;
+        }
+        #info h2 {
+            margin: 0 0 8px 0;
+            font-size: 1.3rem;
+            letter-spacing: -0.3px;
+            font-weight: 600;
+            font-family: 'Inter', sans-serif;
+        }
+        .equations {
+            font-size: 1.05rem;
+            margin: 12px 0;
+            background: rgba(255,255,255,0.1);
+            padding: 12px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        .equations p {
+            margin: 5px 0;
+        }
+        mjx-container {
+            color: #ffffff !important;
+            font-size: 1rem;
+        }
+        .param-note {
+            font-size: 0.75rem;
+            margin-top: 10px;
+            color: #ddd;
+            font-family: 'JetBrains Mono', monospace;
+            border-top: 1px solid rgba(255,255,255,0.2);
+            padding-top: 8px;
+            letter-spacing: -0.2px;
+        }
+
+        /* Foldable Control Panel */
+        .control-wrapper {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            z-index: 20;
+            pointer-events: none;
+        }
+        
+        .control-panel {
+            background: rgba(15, 15, 30, 0.95);
+            backdrop-filter: blur(12px);
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.25);
+            box-shadow: 0 4px 25px rgba(0,0,0,0.5);
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: auto;
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 24px;
+            background: rgba(0, 0, 0, 0.6);
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.2s;
+        }
+        .panel-header:hover {
+            background: rgba(255, 51, 102, 0.2);
+        }
+        .panel-header h3 {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            color: #ffaa88;
+            font-family: 'Inter', sans-serif;
+        }
+        .toggle-icon {
+            font-size: 20px;
+            transition: transform 0.3s ease;
+            color: #ffaa88;
+        }
+        .panel-header.collapsed .toggle-icon {
+            transform: rotate(180deg);
+        }
+        
+        .panel-content {
+            padding: 18px 24px;
+            transition: all 0.3s ease;
+            max-height: 500px;
+            opacity: 1;
+            overflow: hidden;
+        }
+        
+        .control-panel.collapsed .panel-content {
+            max-height: 0;
+            padding: 0 24px;
+            opacity: 0;
+        }
+        
+        .controls-grid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 15px;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: rgba(0,0,0,0.55);
+            padding: 10px 16px;
+            border-radius: 14px;
+            min-width: 110px;
+            transition: 0.2s;
+        }
+        .control-group label {
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            color: #ffaa88;
+            font-family: 'Inter', sans-serif;
+        }
+        .control-group .param-equation {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            background: #1a1a2e;
+            padding: 3px 8px;
+            border-radius: 8px;
+            display: inline-block;
+            text-align: center;
+        }
+        .control-group span.value {
+            font-weight: 600;
+            color: #ffcc88;
+            margin-left: 6px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        input {
+            cursor: pointer;
+            background: #2a2a3a;
+            border: 1px solid #ff8866;
+            border-radius: 20px;
+            color: white;
+            padding: 5px 8px;
+            margin-top: 4px;
+            font-family: 'Inter', sans-serif;
+        }
+        button {
+            background: #ff3366;
+            border: none;
+            color: white;
+            padding: 8px 20px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            margin-top: 22px;
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            letter-spacing: 0.3px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+        button:hover {
+            background: #ff5c88;
+            transform: scale(1.02);
+            box-shadow: 0 0 14px rgba(255,51,102,0.6);
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .button-group button {
+            margin-top: 22px;
+            background: #4466cc;
+        }
+        .button-group button:first-child {
+            background: #ff3366;
+        }
+        .button-group button:last-child {
+            background: #33aa66;
+        }
+        .button-group button:last-child:hover {
+            background: #44cc77;
+        }
+        .note {
+            font-size: 10px;
+            color: #aaa;
+            margin-top: 12px;
+            text-align: center;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: -0.2px;
+        }
+        
+        @media (max-width: 950px) {
+            .control-group { min-width: 85px; padding: 6px 10px; }
+            .controls-grid { flex-direction: column; }
+            button { margin-top: 5px; }
+            .button-group { justify-content: space-between; }
+            #info { top: 10px; left: 10px; right: 10px; max-width: none; font-size: 12px; padding: 12px; }
+            .panel-content { padding: 12px 16px; }
+        }
+        
+        /* Floating hint for collapse/expand */
+        .collapse-hint {
+            position: absolute;
+            bottom: 10px;
+            right: 20px;
+            background: rgba(0,0,0,0.5);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 9px;
+            color: #aaa;
+            pointer-events: none;
+            z-index: 15;
+            font-family: 'JetBrains Mono', monospace;
+            backdrop-filter: blur(4px);
+        }
+        
+        /* Axis labels in 3D space */
+        .axis-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        
+        /* Override MathJax font for consistency */
+        mjx-container[jax="CHTML"][display="true"] {
+            font-family: 'Inter', 'Times New Roman', serif !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h2>🦋 Lorenz System · Strange Attractor</h2>
+        <div class="equations tex-process">
+            \[
+            \begin{cases} 
+            \displaystyle \frac{dx}{dt} = \sigma (y - x) \\[12pt]
+            \displaystyle \frac{dy}{dt} = x (\rho - z) - y \\[12pt]
+            \displaystyle \frac{dz}{dt} = xy - \beta z
+            \end{cases}
+            \]
+        </div>
+        <div class="param-note">
+            Classic chaos: \( \sigma = 10,\; \rho = 28,\; \beta = 8/3 \) &nbsp;|&nbsp; Drag to rotate · Scroll to zoom
+        </div>
+    </div>
+    
+    <div class="control-wrapper">
+        <div class="control-panel" id="controlPanel">
+            <div class="panel-header" id="panelHeader">
+                <h3>🎮 CONTROL PANEL</h3>
+                <span class="toggle-icon">▼</span>
+            </div>
+            <div class="panel-content">
+                <div class="controls-grid">
+                    <div class="control-group">
+                        <label>\( \sigma \) (Prandtl)</label>
+                        <div class="param-equation">\(\sigma =\) <span id="sigmaVal" class="value">10.00</span></div>
+                        <input type="range" id="sigmaSlider" min="0.5" max="30" step="0.1" value="10">
+                    </div>
+                    <div class="control-group">
+                        <label>\( \rho \) (Rayleigh)</label>
+                        <div class="param-equation">\(\rho =\) <span id="rhoVal" class="value">28.00</span></div>
+                        <input type="range" id="rhoSlider" min="0" max="50" step="0.5" value="28">
+                    </div>
+                    <div class="control-group">
+                        <label>\( \beta \) (Geometry)</label>
+                        <div class="param-equation">\(\beta =\) <span id="betaVal" class="value">2.67</span></div>
+                        <input type="range" id="betaSlider" min="0.5" max="10" step="0.05" value="2.6667">
+                    </div>
+                    <div class="control-group">
+                        <label>⏩ Speed</label>
+                        <div class="param-equation">\(v =\) <span id="speedVal" class="value">1.00</span></div>
+                        <input type="range" id="speedSlider" min="0.2" max="3" step="0.02" value="1">
+                    </div>
+                    <div class="control-group">
+                        <label>📏 Trail</label>
+                        <div class="param-equation">\(N =\) <span id="trailVal" class="value">1500</span></div>
+                        <input type="range" id="trailSlider" min="200" max="2500" step="10" value="1500">
+                    </div>
+                    <div class="control-group button-group">
+                        <button id="resetCameraBtn">⟳ Reset Camera</button>
+                        <button id="restartTrailBtn">🔄 Restart Trail</button>
+                    </div>
+                </div>
+                <div class="note">
+                    🎛️ Click header to fold/unfold | Changing σ, ρ, β auto-resets trail
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="collapse-hint">▼ Click header to collapse panel</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- Setup Scene ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050b1a);
+        scene.fog = new THREE.FogExp2(0x050b1a, 0.0015);
+
+        // --- Camera ---
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const defaultCameraPos = new THREE.Vector3(26, 20, 36);
+        const defaultTarget = new THREE.Vector3(0, 0, 22);
+        camera.position.copy(defaultCameraPos);
+        camera.lookAt(defaultTarget);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- Orbit Controls ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.autoRotate = false;
+        controls.enableZoom = true;
+        controls.zoomSpeed = 1.3;
+        controls.rotateSpeed = 1.1;
+        controls.target.copy(defaultTarget);
+        
+        // --- Fold/Unfold Panel Logic ---
+        const panel = document.getElementById('controlPanel');
+        const header = document.getElementById('panelHeader');
+        const collapseHint = document.querySelector('.collapse-hint');
+        
+        header.addEventListener('click', () => {
+            panel.classList.toggle('collapsed');
+            header.classList.toggle('collapsed');
+            if (panel.classList.contains('collapsed')) {
+                collapseHint.style.opacity = '0.5';
+            } else {
+                collapseHint.style.opacity = '1';
+            }
+        });
+        
+        // --- RESET CAMERA ---
+        function resetCamera() {
+            controls.enabled = false;
+            const startPos = camera.position.clone();
+            const startTarget = controls.target.clone();
+            const duration = 500;
+            const startTime = performance.now();
+            
+            function animateReset(now) {
+                const elapsed = now - startTime;
+                let t = Math.min(1, elapsed / duration);
+                const ease = 1 - Math.pow(1 - t, 3);
+                camera.position.lerpVectors(startPos, defaultCameraPos, ease);
+                controls.target.lerpVectors(startTarget, defaultTarget, ease);
+                controls.update();
+                if (t < 1) {
+                    requestAnimationFrame(animateReset);
+                } else {
+                    camera.position.copy(defaultCameraPos);
+                    controls.target.copy(defaultTarget);
+                    controls.update();
+                    controls.enabled = true;
+                }
+            }
+            requestAnimationFrame(animateReset);
+        }
+
+        // --- Lighting ---
+        const ambientLight = new THREE.AmbientLight(0x1a1a2e);
+        scene.add(ambientLight);
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.3);
+        keyLight.position.set(6, 12, 8);
+        scene.add(keyLight);
+        const fillLight = new THREE.PointLight(0x4477cc, 0.5);
+        fillLight.position.set(-5, 4, 10);
+        scene.add(fillLight);
+        const backRim = new THREE.PointLight(0xff66aa, 0.55);
+        backRim.position.set(3, 5, -12);
+        scene.add(backRim);
+        const warmFill = new THREE.PointLight(0xffaa66, 0.4);
+        warmFill.position.set(5, 3, 9);
+        scene.add(warmFill);
+        
+        // --- Axes ---
+        const arrowX = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), 28, 0xff3333, 1.2, 0.8);
+        scene.add(arrowX);
+        const arrowY = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 0), 28, 0x33ff33, 1.2, 0.8);
+        scene.add(arrowY);
+        const arrowZ = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 0), 32, 0x3399ff, 1.2, 0.8);
+        scene.add(arrowZ);
+        
+        const axisLineMaterial = new THREE.LineBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.35 });
+        const xLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-30, 0, 0), new THREE.Vector3(32, 0, 0)]);
+        const xLine = new THREE.Line(xLineGeo, axisLineMaterial);
+        scene.add(xLine);
+        const yLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -28, 0), new THREE.Vector3(0, 32, 0)]);
+        const yLine = new THREE.Line(yLineGeo, axisLineMaterial);
+        scene.add(yLine);
+        const zLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, -25), new THREE.Vector3(0, 0, 40)]);
+        const zLine = new THREE.Line(zLineGeo, axisLineMaterial);
+        scene.add(zLine);
+        
+        const gridHelper = new THREE.GridHelper(70, 28, 0x88aaff, 0x446688);
+        gridHelper.position.y = -18;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.35;
+        scene.add(gridHelper);
+        
+        // Starfield
+        const starCount = 1800;
+        const starGeo = new THREE.BufferGeometry();
+        const starPos = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            starPos[i*3] = (Math.random() - 0.5) * 420;
+            starPos[i*3+1] = (Math.random() - 0.5) * 260;
+            starPos[i*3+2] = (Math.random() - 0.5) * 200 - 100;
+        }
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+        const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.7 });
+        const stars = new THREE.Points(starGeo, starMat);
+        scene.add(stars);
+        
+        // --- Lorenz System ---
+        let x = 0.1, y = 0.0, z = 0.0;
+        let sigma = 10.0, rho = 28.0, beta = 8.0/3.0;
+        let speedFactor = 1.0;
+        const DT_BASE = 0.007;
+        
+        let trailPoints = [];
+        let trailLine = null;
+        const trailMaterial = new THREE.LineBasicMaterial({ linewidth: 2 });
+        
+        const particleCount = 900;
+        const particlePositions = new Float32Array(particleCount * 3);
+        const particleGeoObj = new THREE.BufferGeometry();
+        particleGeoObj.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+        const particleMat = new THREE.PointsMaterial({ color: 0x77aaff, size: 0.1, transparent: true, blending: THREE.AdditiveBlending });
+        const particleSystem = new THREE.Points(particleGeoObj, particleMat);
+        scene.add(particleSystem);
+        
+        const markerGeo = new THREE.SphereGeometry(0.34, 20, 20);
+        const markerMat = new THREE.MeshStandardMaterial({ color: 0xff5588, emissive: 0x551133, emissiveIntensity: 0.85 });
+        const currentMarker = new THREE.Mesh(markerGeo, markerMat);
+        scene.add(currentMarker);
+        
+        function updateTrailGeometry() {
+            if (trailLine) scene.remove(trailLine);
+            const positions = [];
+            for (let pt of trailPoints) {
+                positions.push(pt.x, pt.y, pt.z);
+            }
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+            trailLine = new THREE.Line(geometry, trailMaterial);
+            scene.add(trailLine);
+        }
+        
+        function derivs(x, y, z, s, r, b) {
+            return {
+                dx: s * (y - x),
+                dy: x * (r - z) - y,
+                dz: x * y - b * z
+            };
+        }
+        
+        function rk4Step(dt, s, r, b) {
+            const k1 = derivs(x, y, z, s, r, b);
+            const x2 = x + 0.5 * dt * k1.dx;
+            const y2 = y + 0.5 * dt * k1.dy;
+            const z2 = z + 0.5 * dt * k1.dz;
+            const k2 = derivs(x2, y2, z2, s, r, b);
+            const x3 = x + 0.5 * dt * k2.dx;
+            const y3 = y + 0.5 * dt * k2.dy;
+            const z3 = z + 0.5 * dt * k2.dz;
+            const k3 = derivs(x3, y3, z3, s, r, b);
+            const x4 = x + dt * k3.dx;
+            const y4 = y + dt * k3.dy;
+            const z4 = z + dt * k3.dz;
+            const k4 = derivs(x4, y4, z4, s, r, b);
+            
+            const dx = dt * (k1.dx + 2*k2.dx + 2*k3.dx + k4.dx) / 6;
+            const dy = dt * (k1.dy + 2*k2.dy + 2*k3.dy + k4.dy) / 6;
+            const dz = dt * (k1.dz + 2*k2.dz + 2*k3.dz + k4.dz) / 6;
+            
+            x += dx;
+            y += dy;
+            z += dz;
+        }
+        
+        function restartTrail() {
+            x = 0.8 + (Math.random() - 0.5) * 1.8;
+            y = 0.5 + (Math.random() - 0.5) * 1.8;
+            z = 24 + (Math.random() - 0.5) * 7;
+            
+            trailPoints = [];
+            trailPoints.push(new THREE.Vector3(x, y, z));
+            updateTrailGeometry();
+            
+            for (let i = 0; i < particleCount; i++) {
+                particlePositions[i*3] = x;
+                particlePositions[i*3+1] = y;
+                particlePositions[i*3+2] = z;
+            }
+            particleGeoObj.attributes.position.needsUpdate = true;
+            currentMarker.position.set(x, y, z);
+        }
+        
+        function resetTrajectory() {
+            restartTrail();
+        }
+        
+        // --- UI ---
+        const sigmaSlider = document.getElementById('sigmaSlider');
+        const rhoSlider = document.getElementById('rhoSlider');
+        const betaSlider = document.getElementById('betaSlider');
+        const speedSlider = document.getElementById('speedSlider');
+        const trailSlider = document.getElementById('trailSlider');
+        const resetCameraBtn = document.getElementById('resetCameraBtn');
+        const restartTrailBtn = document.getElementById('restartTrailBtn');
+        const sigmaVal = document.getElementById('sigmaVal');
+        const rhoVal = document.getElementById('rhoVal');
+        const betaVal = document.getElementById('betaVal');
+        const speedVal = document.getElementById('speedVal');
+        const trailVal = document.getElementById('trailVal');
+        
+        function updateParams() {
+            sigma = parseFloat(sigmaSlider.value);
+            rho = parseFloat(rhoSlider.value);
+            beta = parseFloat(betaSlider.value);
+            speedFactor = parseFloat(speedSlider.value);
+            sigmaVal.innerText = sigma.toFixed(2);
+            rhoVal.innerText = rho.toFixed(2);
+            betaVal.innerText = beta.toFixed(2);
+            speedVal.innerText = speedFactor.toFixed(2);
+            
+            const newLen = parseInt(trailSlider.value);
+            trailVal.innerText = newLen;
+            if (trailPoints.length > newLen) {
+                trailPoints = trailPoints.slice(-newLen);
+                updateTrailGeometry();
+            }
+        }
+        
+        let resetDebounce = null;
+        function scheduleReset() {
+            if (resetDebounce) clearTimeout(resetDebounce);
+            resetDebounce = setTimeout(() => {
+                resetTrajectory();
+            }, 25);
+        }
+        
+        function handleParamChange() {
+            updateParams();
+            scheduleReset();
+        }
+        
+        sigmaSlider.addEventListener('input', handleParamChange);
+        rhoSlider.addEventListener('input', handleParamChange);
+        betaSlider.addEventListener('input', handleParamChange);
+        speedSlider.addEventListener('input', () => {
+            speedFactor = parseFloat(speedSlider.value);
+            speedVal.innerText = speedFactor.toFixed(2);
+        });
+        trailSlider.addEventListener('input', () => {
+            const newLen = parseInt(trailSlider.value);
+            trailVal.innerText = newLen;
+            if (trailPoints.length > newLen) {
+                trailPoints = trailPoints.slice(-newLen);
+                updateTrailGeometry();
+            }
+        });
+        
+        resetCameraBtn.addEventListener('click', () => resetCamera());
+        restartTrailBtn.addEventListener('click', () => restartTrail());
+        
+        updateParams();
+        resetTrajectory();
+        
+        for (let step = 0; step < 400; step++) {
+            rk4Step(DT_BASE, sigma, rho, beta);
+            trailPoints.push(new THREE.Vector3(x, y, z));
+        }
+        updateTrailGeometry();
+        
+        // --- CSS2D Labels with new font ---
+        function addAxisLabel(text, position, colorHex, bgOpacity = 0.6) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.style.color = colorHex;
+            div.style.fontSize = '22px';
+            div.style.fontWeight = '600';
+            div.style.fontFamily = "'JetBrains Mono', monospace";
+            div.style.textShadow = '0px 0px 8px black';
+            div.style.background = `rgba(0, 0, 0, ${bgOpacity})`;
+            div.style.padding = '4px 12px';
+            div.style.borderRadius = '30px';
+            div.style.backdropFilter = 'blur(6px)';
+            div.style.border = `1px solid ${colorHex}`;
+            div.style.letterSpacing = '0.5px';
+            const label = new CSS2DObject(div);
+            label.position.copy(position);
+            scene.add(label);
+        }
+        addAxisLabel('X', new THREE.Vector3(31, 0, 0), '#ff6666', 0.55);
+        addAxisLabel('Y', new THREE.Vector3(0, 31, 0), '#66ff66', 0.55);
+        addAxisLabel('Z', new THREE.Vector3(0, 0, 36), '#66aaff', 0.55);
+        
+        const originDiv = document.createElement('div');
+        originDiv.textContent = 'O(0,0,0)';
+        originDiv.style.color = '#cccccc';
+        originDiv.style.fontSize = '11px';
+        originDiv.style.fontFamily = "'JetBrains Mono', monospace";
+        originDiv.style.fontWeight = '500';
+        originDiv.style.background = 'rgba(0,0,0,0.5)';
+        originDiv.style.padding = '2px 8px';
+        originDiv.style.borderRadius = '12px';
+        const originLabel = new CSS2DObject(originDiv);
+        originLabel.position.set(-0.5, -0.8, 0.5);
+        scene.add(originLabel);
+        
+        const hintDiv = document.createElement('div');
+        hintDiv.textContent = 'dX/dt = F(X)  |  Chaotic Flow';
+        hintDiv.style.background = 'rgba(0,0,0,0.5)';
+        hintDiv.style.padding = '4px 12px';
+        hintDiv.style.borderRadius = '20px';
+        hintDiv.style.fontSize = '11px';
+        hintDiv.style.fontFamily = "'JetBrains Mono', monospace";
+        hintDiv.style.fontWeight = '400';
+        hintDiv.style.color = '#ffbb99';
+        hintDiv.style.letterSpacing = '-0.2px';
+        const hintLabel = new CSS2DObject(hintDiv);
+        hintLabel.position.set(-20, 22, 12);
+        scene.add(hintLabel);
+        
+        setTimeout(() => {
+            if (window.MathJax && typeof MathJax.typesetPromise === 'function') {
+                MathJax.typesetPromise().catch(err => console.log('MathJax error:', err));
+            }
+        }, 200);
+        
+        // --- Animation ---
+        let lastTime = performance.now();
+        let hue = 0.65;
+        
+        function animate() {
+            const now = performance.now();
+            let delta = Math.min(0.033, (now - lastTime) / 1000);
+            lastTime = now;
+            if (delta <= 0) delta = 0.016;
+            
+            const stepSize = DT_BASE * speedFactor;
+            const steps = Math.max(1, Math.floor(delta / 0.012));
+            for (let i = 0; i < steps; i++) {
+                rk4Step(stepSize, sigma, rho, beta);
+                if (Math.abs(x) > 58) x = Math.sign(x) * 56;
+                if (Math.abs(y) > 58) y = Math.sign(y) * 56;
+                if (z > 90) z = 90;
+                if (z < -15) z = -15;
+            }
+            
+            const newPoint = new THREE.Vector3(x, y, z);
+            trailPoints.push(newPoint);
+            const maxTrail = parseInt(trailSlider.value);
+            if (trailPoints.length > maxTrail) {
+                trailPoints = trailPoints.slice(-maxTrail);
+            }
+            updateTrailGeometry();
+            
+            currentMarker.position.set(x, y, z);
+            const pulse = 0.75 + Math.sin(Date.now() * 0.018) * 0.3;
+            currentMarker.scale.set(pulse, pulse, pulse);
+            
+            const strideVal = Math.max(1, Math.floor(trailPoints.length / particleCount));
+            let idx = 0;
+            for (let i = trailPoints.length - 1; i >= 0 && idx < particleCount; i -= strideVal) {
+                const pt = trailPoints[i];
+                if (pt) {
+                    particlePositions[idx*3] = pt.x;
+                    particlePositions[idx*3+1] = pt.y;
+                    particlePositions[idx*3+2] = pt.z;
+                    idx++;
+                }
+            }
+            const lastPt = trailPoints[trailPoints.length-1];
+            while (idx < particleCount) {
+                particlePositions[idx*3] = lastPt ? lastPt.x : x;
+                particlePositions[idx*3+1] = lastPt ? lastPt.y : y;
+                particlePositions[idx*3+2] = lastPt ? lastPt.z : z;
+                idx++;
+            }
+            particleGeoObj.attributes.position.needsUpdate = true;
+            
+            hue += 0.0042;
+            if (hue > 1) hue -= 1;
+            trailMaterial.color.setHSL(hue, 1.0, 0.68);
+            
+            const markerHue = (hue + 0.35) % 1.0;
+            markerMat.color.setHSL(markerHue, 1.0, 0.62);
+            markerMat.emissiveIntensity = 0.7 + Math.sin(Date.now() * 0.014) * 0.35;
+            
+            stars.rotation.y += 0.0004;
+            stars.rotation.x += 0.0002;
+            
+            controls.update();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+            
+            requestAnimationFrame(animate);
+        }
+        
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
