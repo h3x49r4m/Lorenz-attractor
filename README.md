@@ -10,8 +10,8 @@ The system is defined by:
 
 $$
 \begin{cases} 
-\displaystyle \frac{dx}{dt} = \sigma (y - x) \\[12pt]
-\displaystyle \frac{dy}{dt} = x (\rho - z) - y \\[12pt]
+\displaystyle \frac{dx}{dt} = \sigma (y - x) \\
+\displaystyle \frac{dy}{dt} = x (\rho - z) - y \\
 \displaystyle \frac{dz}{dt} = xy - \beta z
 \end{cases}
 $$
